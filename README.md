@@ -39,62 +39,95 @@ The processor is broken down into modular files, which are all instantiated insi
 
 ## 🗺️ Architecture Block Diagram
 
-The following flowchart maps out the datapath and control signal routing within `architecture.v`. 
+The following diagram illustrates the formal datapath and control signal routing within `architecture.v`, grouped by standard pipeline stages. Solid lines represent data buses, while dotted lines represent control signals.
 
 ```mermaid
 graph TD
-    %% Define Styles
-    classDef control fill:#f9f,stroke:#333,stroke-width:2px;
-    classDef memory fill:#bbf,stroke:#333,stroke-width:2px;
-    classDef compute fill:#fbf,stroke:#333,stroke-width:2px;
-    classDef mux fill:#ddf,stroke:#333,stroke-width:2px,shape:trapezoid;
+    %% Formal Styling (Clean Monochrome)
+    classDef default fill:#ffffff,stroke:#333333,stroke-width:1px,color:#000000;
+    classDef mux fill:#f4f4f4,stroke:#333333,stroke-width:1px,shape:diamond;
+    classDef logic fill:#ffffff,stroke:#333333,stroke-width:1px,shape:circle;
 
-    %% Fetch Stage
-    PC[PCCounter] -->|PC Address| IMEM[InstructionMemory]:::memory
-    PC -->|PC| Adder4[Adder PC + 4]:::compute
+    subgraph Instruction Fetch [1. Instruction Fetch]
+        PC[PC Counter]
+        Adder4[Adder PC + 4]
+        IMEM[Instruction Memory]
+    end
+
+    subgraph Decode and Control [2. Decode & Control]
+        MainCtrl[Main Controller]
+        ALUCtrl[ALU Control]
+        RegFile[Register File]
+        ImmGen[Immediate Generation]
+    end
+
+    subgraph Execution [3. Execution]
+        MuxA{MUX Asel}:::mux
+        MuxB{MUX ALUSrc}:::mux
+        ALU[ALU]
+        Shift[Shift Left]
+        AddBranch[Adder Branch]
+    end
+
+    subgraph Memory and Writeback [4. Memory & Writeback]
+        DataMem[Data Memory]
+        MuxWB{MUX MemtoReg}:::mux
+        ANDGate((AND)):::logic
+        MuxBranch{MUX Branch}:::mux
+        MuxJump{MUX Jump}:::mux
+    end
+
+    %% Fetch Stage Routing
+    PC -->|Address| IMEM
+    PC -->|Current PC| Adder4
+    Adder4 -->|PC + 4| MuxWB
+    Adder4 -->|PC + 4| MuxBranch
     
-    %% Decode Stage
-    IMEM -->|Instruction RD| MainCtrl[MainController]:::control
-    IMEM -->|rs1, rs2, rd| RegFile[Registerfile]:::memory
-    IMEM -->|Instruction| ImmGen[ImmediateGeneration]
-    
-    %% Control Signals
-    MainCtrl -.->|ALUSrc, RegWrite, MemRead, MemWrite, Branch, Asel| DataPath
-    MainCtrl -->|ALUOp| ALUCtrl[ALUControl]:::control
+    %% Decode Stage Routing
+    IMEM -->|Opcode| MainCtrl
+    IMEM -->|rs1, rs2, rd| RegFile
+    IMEM -->|Instruction| ImmGen
     IMEM -->|funct3, funct7| ALUCtrl
-    
-    %% Execution Stage
-    RegFile -->|RD1| MuxA{MUX Asel}:::mux
-    PC -->|PC| MuxA
-    MuxA -->|Operand A| ALU[ALU]:::compute
-    
-    RegFile -->|RD2| MuxB{MUX ALUSrc}:::mux
+
+    %% Control Signals
+    MainCtrl -.->|ALUOp| ALUCtrl
+    MainCtrl -.->|RegWrite| RegFile
+    MainCtrl -.->|MemRead, MemWrite| DataMem
+    MainCtrl -.->|Asel| MuxA
+    MainCtrl -.->|ALUSrc| MuxB
+    MainCtrl -.->|MemtoReg| MuxWB
+    MainCtrl -.->|Branch| ANDGate
+    MainCtrl -.->|Jump| MuxJump
+
+    %% Execution Stage Routing
+    RegFile -->|RD1| MuxA
+    PC -->|Current PC| MuxA
+    MuxA -->|Operand A| ALU
+
+    RegFile -->|RD2| MuxB
     ImmGen -->|ImmediateOut| MuxB
     MuxB -->|Operand B| ALU
-    
-    ALUCtrl -->|Control| ALU
-    
-    %% Memory & Writeback
-    ALU -->|ALUOut| DataMem[DataMemory]:::memory
+
+    ALUCtrl -->|ALU Control| ALU
+
+    ImmGen -->|ImmediateOut| Shift
+    Shift -->|Shifted Imm| AddBranch
+    PC -->|Current PC| AddBranch
+
+    %% Memory and Writeback Routing
+    ALU -->|ALU Result| DataMem
     RegFile -->|RD2| DataMem
     
-    ALU -->|ALUOut| MuxWB{MUX1 MemtoReg}:::mux
-    DataMem -->|DataOutput| MuxWB
-    Adder4 -->|PC + 4| MuxWB
+    ALU -->|ALU Result| MuxWB
+    DataMem -->|Read Data| MuxWB
+    MuxWB -->|Write Data| RegFile
+
+    %% Branching and Jump Logic
+    ALU -.->|Zero Flag| ANDGate
+    ANDGate -->|Branch Target Select| MuxBranch
     
-    MuxWB -->|WriteData| RegFile
+    AddBranch -->|Branch Target Address| MuxBranch
+    MuxBranch -->|Next PC Candidate| MuxJump
     
-    %% Branching Logic
-    ImmGen --> Shift[Shift Left]
-    Shift -->|ShiftOutput| AddBr[Adder Branch]:::compute
-    PC -->|PC| AddBr
-    
-    ALU -.->|Zero Flag| ANDGate((AND))
-    MainCtrl -.->|Branch| ANDGate
-    
-    ANDGate -->|Branch Sel| MuxPC{MUX Branch}:::mux
-    AddBr -->|Branch Target| MuxPC
-    Adder4 -->|Next PC| MuxPC
-    MuxPC -->|Next PC Input| MuxJump{MUX Jump}:::mux
-    ALU -->|Jump Target| MuxJump
-    MuxJump -->|PC Input| PC
+    ALU -->|Jump Target Address| MuxJump
+    MuxJump -->|Next PC| PC
