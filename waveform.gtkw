@@ -1,0 +1,18 @@
+[*]
+[*] GTKWave Analyzer v3.3.126 (w)1999-2026 BSI
+[*] Wed Jul 29 05:49:40 2026
+[*]
+[dumpfile] "/home/adi/Quartus_projects/Single_cycle/waveform.vcd"
+[dumpfile_mtime] "Wed Jul 29 05:44:08 2026"
+[dumpfile_size] 14256
+[savefile] "/home/adi/Quartus_projects/Single_cycle/waveform.gtkw"
+[timestart] 0
+[size] 1853 991
+[pos] -27 -24
+*0.000000 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1
+[sst_width] 319
+[signals_width] 78
+[sst_expanded] 1
+[sst_vpaned_height] 291
+[pattern_trace] 1
+[pattern_trace] 0
